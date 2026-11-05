@@ -335,6 +335,9 @@ func TestReadOnlyLoginEmitsConnectedStageWithoutProvider(t *testing.T) {
 				r, err := http.Get(callback.String())
 				if err == nil {
 					_ = r.Body.Close()
+					if r.StatusCode != http.StatusOK || r.Header.Get("Location") != "" {
+						t.Errorf("Read-only callback returned %d with location %q", r.StatusCode, r.Header.Get("Location"))
+					}
 				}
 				done <- err
 			}()
