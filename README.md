@@ -41,6 +41,8 @@ by the client's OAuth flow.
 
 ### Codex
 
+Use Codex when you select **ChatGPT** in Reah's app picker.
+
 ```sh
 codex mcp add reah --url https://platform.reah.com/mcp
 ```
@@ -88,6 +90,76 @@ Merge the following into your project's `.cursor/mcp.json` or your user-level
 
 See the [Cursor MCP documentation](https://cursor.com/docs/mcp). The packaged
 configuration is also available in [examples/production.mcp.json](examples/production.mcp.json).
+
+### Gemini CLI
+
+```sh
+gemini mcp add --transport http reah https://platform.reah.com/mcp
+```
+
+Run `/mcp auth reah` in Gemini CLI and complete the browser sign-in.
+See the [Gemini CLI MCP guide](https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md).
+
+### GitHub Copilot
+
+In VS Code, run **MCP: Add Server** from the Command Palette. Choose **HTTP**,
+enter `https://platform.reah.com/mcp`, and name the server `reah`. Start the
+server from **MCP: List Servers** and complete the browser sign-in when prompted.
+See the [VS Code MCP guide](https://code.visualstudio.com/docs/agent-customization/mcp-servers#add-a-server-by-url-or-command).
+
+### Grok Bot
+
+Send this message in a Grok Bot chat:
+
+> Add the Reah MCP server at https://platform.reah.com/mcp and show me the
+> connection card to authorize access.
+
+Choose **Authorize** or **Authenticate** on the card and complete the browser
+sign-in. To add the server manually, open **Connect apps**, choose **Add a
+custom connector**, and enter the MCP URL as a **Remote HTTPS** connector.
+See the [Grok Bot connector guide](https://docs.grok.com/grok-bot/computer-and-apps#connect-an-app).
+
+### Windsurf
+
+In Cascade's MCP settings, choose **Open MCP config file** and merge this
+entry into the existing configuration:
+
+```json
+{
+  "mcpServers": {
+    "reah": {
+      "serverUrl": "https://platform.reah.com/mcp"
+    }
+  }
+}
+```
+
+Refresh the MCP servers in Cascade and complete the browser sign-in.
+
+### OpenCode
+
+In OpenCode V2, run these commands from the project that will use Reah:
+
+```sh
+opencode mcp add reah --url https://platform.reah.com/mcp
+opencode mcp auth reah
+```
+
+Complete the browser sign-in. See the [OpenCode MCP guide](https://opencode.ai/docs/mcp-servers/).
+
+### n8n
+
+1. In the workflow editor, attach an **MCP Client Tool** to the **AI Agent**
+   node's **Tools** input.
+2. Set **Server Transport** to **HTTP Streamable** and **Endpoint** to
+   `https://platform.reah.com/mcp`.
+3. Choose **MCP OAuth2** for **Authentication** and create a credential. Keep
+   **Register Client Automatically** enabled. Older n8n versions label this
+   **Use Dynamic Client Registration**.
+4. Connect the credential, then sign in to Reah and authorize your businesses
+   in the browser.
+
+See the [n8n MCP credentials guide](https://docs.n8n.io/integrations/builtin/credentials/mcp#using-oauth2).
 
 ## Connect with the local client
 
