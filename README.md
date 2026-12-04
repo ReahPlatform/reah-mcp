@@ -119,10 +119,21 @@ sign-in. To add the server manually, open **Connect apps**, choose **Add a
 custom connector**, and enter the MCP URL as a **Remote HTTPS** connector.
 See the [Grok Bot connector guide](https://docs.grok.com/grok-bot/computer-and-apps#connect-an-app).
 
-### Windsurf
+### Windsurf / Devin Desktop
 
-In Cascade's MCP settings, choose **Open MCP config file** and merge this
-entry into the existing configuration:
+For Devin Local, run these commands with Devin CLI from the project that will
+use Reah, then complete the browser sign-in:
+
+```sh
+devin mcp add reah https://platform.reah.com/mcp
+devin mcp login reah
+```
+
+Devin Local uses the same MCP configuration as the CLI. See the
+[Devin MCP configuration guide](https://docs.devin.ai/cli/extensibility/mcp/configuration#via-command-line).
+
+On older Windsurf versions with Cascade, choose **Open MCP config file** in
+Cascade's MCP settings and merge this entry into the existing configuration:
 
 ```json
 {
