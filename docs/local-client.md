@@ -126,9 +126,10 @@ copied into the local client.
 
 ### Agent login handoff
 
-When coordinating login with a separate user browser, append `--no-browser --json`
-to the login command and keep the process running. The user completes sign-in,
-consent and credential registration in their browser. Output is
+To hand browser steps to the user, append `--no-browser --json` to the login
+command and keep the process running. The user's browser must be able to reach
+the callback on the machine running `reah-mcp`. The user completes sign-in,
+consent and credential registration. Output is
 newline-delimited JSON with named stages: `oauth_consent_required` contains the
 OAuth URL; `oauth_connected` confirms token storage. If `--enroll-key` was
 requested and any selected businesses support signing, a **second**

@@ -92,25 +92,31 @@ Ask an agent with terminal access on the machine that will run the MCP client:
 
 > Follow the Reah MCP financial-access setup in
 > https://github.com/ReahPlatform/reah-mcp#connect-for-financial-access.
-> Install the Go client if needed, then pause for me to complete Reah browser
-> consent and confirm Write. Verify the resulting connection before reporting
-> which businesses have financial access.
+> Install the Go client if needed and check my existing connection first. Pause
+> for any browser consent or Write confirmation. Verify which businesses have
+> financial access.
 
 1. Check `reah-mcp --help`. If the client is missing, use Go 1.25 or newer to
    [install it from the public repository](docs/local-client.md#install). Run
    setup on the same machine that will host the stdio MCP process and its OS
    credential store.
-2. Run the login command below. The user signs in, chooses businesses and
-   selects **Write**, then confirms registration for eligible businesses in
-   Reah. For a separate browser session, use the
-   [agent login handoff](docs/local-client.md#agent-login-handoff).
-3. Run the live status check and add the local client to the AI app. Use an
+2. Run `status --check --json` for the server and profile below. Reuse an
+   existing connection with verified financial access. If `nextAction` offers
+   `enroll-key`, follow it to resume the existing registration. For a new
+   profile, run `login` as shown. Ask before running `login` to replace an
+   existing grant. Resolve a failed connectivity check before choosing a login
+   action.
+3. For new browser consent, the user signs in, chooses businesses and selects
+   **Write**, then confirms registration for eligible businesses in Reah. Use
+   the [agent login handoff](docs/local-client.md#agent-login-handoff) when
+   coordinating these steps from an agent.
+4. After setup, repeat the live status check and add the local client to the AI app. Use an
    absolute executable path if the app cannot find `reah-mcp` on its `PATH`.
    Report financial access only for businesses whose signing bindings verify.
 
 ```sh
+reah-mcp status --check --json --server https://platform.reah.com/mcp --profile reah
 reah-mcp login --enroll-key --policy-profile financial-operations-v1 --server https://platform.reah.com/mcp --profile reah
-reah-mcp status --check --server https://platform.reah.com/mcp --profile reah
 codex mcp add reah-local -- reah-mcp serve --server https://platform.reah.com/mcp --profile reah
 ```
 
