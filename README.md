@@ -28,7 +28,7 @@ runtime is required. Official binary releases support signed automatic updates
 that activate on the next MCP connection. See [local installation](docs/local-client.md)
 and [release setup](docs/releases.md).
 
-## Connect
+## Connect for read access
 
 Use a client with remote Streamable HTTP MCP and OAuth support. Add the MCP URL
 in the client, then complete the Reah browser login and authorization page. The
@@ -86,10 +86,36 @@ Merge the following into your project's `.cursor/mcp.json` or your user-level
 See the [Cursor MCP documentation](https://cursor.com/docs/mcp). The packaged
 configuration is also available in [examples/production.mcp.json](examples/production.mcp.json).
 
-Existing staging connections remain separate from production. Add and authorize
-the production connection with your production Reah account; staging credentials
-are not reused. Repository access is still required for plugin and source
-installation.
+## Connect for financial access
+
+Ask an agent with terminal access on the machine that will run the MCP client:
+
+> Follow the Reah MCP financial-access setup in
+> https://github.com/ReahPlatform/reah-mcp#connect-for-financial-access.
+> Install the Go client if needed, then pause for me to complete Reah browser
+> consent and confirm Write. Verify the resulting connection before reporting
+> which businesses have financial access.
+
+1. Check `reah-mcp --help`. If the client is missing, use Go 1.25 or newer to
+   [install it from the public repository](docs/local-client.md#install). Run
+   setup on the same machine that will host the stdio MCP process and its OS
+   credential store.
+2. Run the login command below. The user signs in, chooses businesses and
+   selects **Write**, then confirms registration for eligible businesses in
+   Reah. For a separate browser session, use the
+   [agent login handoff](docs/local-client.md#agent-login-handoff).
+3. Run the live status check and add the local client to the AI app. Use an
+   absolute executable path if the app cannot find `reah-mcp` on its `PATH`.
+   Report financial access only for businesses whose signing bindings verify.
+
+```sh
+reah-mcp login --enroll-key --policy-profile financial-operations-v1 --server https://platform.reah.com/mcp --profile reah
+reah-mcp status --check --server https://platform.reah.com/mcp --profile reah
+codex mcp add reah-local -- reah-mcp serve --server https://platform.reah.com/mcp --profile reah
+```
+
+Other stdio clients use the same `reah-mcp serve` command and arguments. Available
+actions depend on each business's permissions and the production tool catalog.
 
 ## Authorization and business selection
 
@@ -161,9 +187,8 @@ Adding the MCP URL connects tools; it does not install skills. This repository
 also packages the portable [`reah-mcp`](skills/reah-mcp/SKILL.md) skill for
 financial analysis with read-only MCP tools.
 
-Plugin installation requires access to this GitHub repository. The plugin
-already includes the production MCP connection; choose either plugin installation
-or manual MCP setup to avoid duplicate connections.
+The plugin includes the hosted production connection for read access. Choose
+either plugin installation or manual MCP setup to avoid duplicate connections.
 
 Claude Code:
 
