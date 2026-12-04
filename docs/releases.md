@@ -20,16 +20,13 @@ builds macOS/Linux/Windows clients for AMD64/ARM64 with CGO disabled, verifies
 SHA-256 checksums, and creates a **draft** GitHub release. Review and publish the
 draft separately. No release happens on an ordinary push.
 
-Go downloads require no npm organization or token. This repository is private,
-so its source and release downloads require GitHub repository access. Do not
-promise public `go install` or public release links until distribution is made
-public. Compiled binaries may be shared through an approved distribution channel
-without requiring Go or Node on the user's machine.
+Users can install from the public source with `go install`. Official binaries
+become available on [GitHub Releases](https://github.com/ReahPlatform/reah-mcp/releases)
+after the release owner publishes the draft.
 
 ## Signed automatic update channel
 
-The same repository will provide public binary downloads after it is made
-public. The stable channel is fixed to:
+The stable update channel uses the latest published GitHub release:
 
 ```text
 https://github.com/ReahPlatform/reah-mcp/releases/latest/download/update.json
@@ -45,10 +42,8 @@ Before the first official release, configure these GitHub Actions values:
 
 The workflow fails if the trust root is missing or the signing key does not
 match. The private seed is available only to the manifest signing step, after
-compilation. No GitHub or Reah credentials are required by the updater. While the
-repository is private, unauthenticated update downloads will fail safely; local
-MCP service continues to work. Publication and repository visibility changes
-remain separate owner actions.
+compilation. The updater downloads published release assets anonymously. The
+local MCP service continues to work while no update is available.
 
 For a local release build with updates enabled, export the public key and
 `REAH_MCP_UPDATE_URL` set to the channel URL above, then run `make release-go`.

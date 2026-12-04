@@ -33,32 +33,27 @@ automatically resubmitted to refresh metadata.
 
 ## Install
 
-From a checkout, use Go 1.25 or newer:
+Install from the public repository with Go 1.25 or newer:
+
+```sh
+go install github.com/ReahPlatform/reah-mcp/cmd/reah-mcp@main
+reah-mcp --help
+```
+
+Ensure `GOBIN`, or `$(go env GOPATH)/bin` when `GOBIN` is unset, is on the
+AI app's `PATH`. You can also configure the absolute executable path. To pin an
+install, replace `main` with a commit or a published Go client version.
+
+From a checkout, build the executable with:
 
 ```sh
 go build -trimpath -o bin/reah-mcp ./cmd/reah-mcp
 ./bin/reah-mcp --help
 ```
 
-Users with repository access can install from `main`:
-
-```sh
-GOPRIVATE=github.com/ReahPlatform/reah-mcp go install github.com/ReahPlatform/reah-mcp/cmd/reah-mcp@main
-```
-
-For repeatable installations, replace `main` with an existing Go client release
-tag such as `v0.1.0`; this example does not announce an available release. Ensure
-`$(go env GOPATH)/bin` is in your PATH. This GitHub repository is currently private:
-Git credentials must already allow access. `GOPRIVATE` bypasses the public Go
-module proxy and checksum service; it does not grant access to the repository.
-No private Reah service modules are needed to build the executable.
-
-Maintainers can build six standalone archives for macOS, Linux and Windows
-(ARM64 and AMD64) with `make release-go VERSION=v0.1.0`. Once a checked GitHub
-release exists, users may download the matching archive, verify it against
-`SHA256SUMS`, unpack it and put `reah-mcp` on their PATH. Downloading a binary
-does not require Go. Private releases also require repository access. Automatic downloads become available when this repository and its releases
-are public; the updater does not send GitHub credentials or Reah OAuth tokens.
+When official binaries are published, the matching archive and `SHA256SUMS`
+will be available on [GitHub Releases](https://github.com/ReahPlatform/reah-mcp/releases).
+See [release setup](releases.md) for how those binaries are built and signed.
 
 ## Automatic updates
 
@@ -129,7 +124,17 @@ to `127.0.0.1` on an ephemeral port. It checks state and exchanges the code with
 PKCE S256 before showing success. Browser cookies and Web signing keys are never
 copied into the local client.
 
-For an Agent coordinating login, use `login --no-browser --json`. Output is
+### Agent login handoff
+
+If an agent shell cannot install the client or write to `~/.reah-mcp-go`, run
+the install or login command in your regular terminal on the machine running
+the AI app. That private directory holds coordination files and locks. The
+client uses the OS credential store for tokens and signing keys.
+
+To hand browser steps to the user, append `--no-browser --json` to the login
+command and keep the process running. The user's browser must be able to reach
+the callback on the machine running `reah-mcp`. The user completes sign-in,
+consent and credential registration. Output is
 newline-delimited JSON with named stages: `oauth_consent_required` contains the
 OAuth URL; `oauth_connected` confirms token storage. If `--enroll-key` was
 requested and any selected businesses support signing, a **second**
@@ -142,6 +147,8 @@ logs. `--no-browser` suppresses automatic browser launching, not the second step
 The final `local_status` event is saved progress, not proof of financial readiness.
 If automatic browser launching fails, the printed URL remains usable while the
 command waits; starting another login is unnecessary.
+
+### Add the client to your AI app
 
 Register the installed executable in your AI client's stdio configuration. Use
 an absolute executable path if the host does not inherit your shell PATH:
@@ -259,9 +266,13 @@ revokes the whole connection and removes the local credentials and device key.
 If revocation cannot be confirmed, local access stays disabled and the command
 directs you to disconnect the app in Reah Settings.
 
-The default server is `https://platform.stg.reah.com/mcp`. Use matching `--server`
-and `--profile` arguments for every command and the host configuration. Profiles
-isolate clients, credentials and keys. Tokens and private keys live under the
+The default server is production: `https://platform.reah.com/mcp`. Use matching
+`--server` and `--profile` arguments for every command and the host configuration.
+Server URLs and profiles isolate clients, credentials and keys. Existing staging credentials are not
+migrated or reused: run `reah-mcp login` to authorize production. To manage a
+staging connection explicitly, pass `--server https://platform.stg.reah.com/mcp`
+with its original `--profile` to every command, including `status` and `logout`.
+Tokens and private keys live under the
 `Reah MCP Go` OS credential-store namespace. `~/.reah-mcp-go` contains only
 coordination files and locks, never credentials. The program does not read
 Codex's MCP credential store. If migrating from the retired npm client, disconnect
@@ -410,7 +421,7 @@ and read calls, rotating refresh, changed business selection and revocation
 against a simulated OAuth/Gateway service. Financial tests cover exact protobuf
 intent signing, the two-stage execution protocol, signed provider requests,
 argument tampering, missing credentials and ambiguous outcomes. They do not access your OS vault or
-real financial data. A live staging login is a separate manual verification.
+real financial data. A live login is a separate manual verification.
 
 The hosted plugin must not be changed to an unpublished local executable.
 
