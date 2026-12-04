@@ -126,6 +126,11 @@ copied into the local client.
 
 ### Agent login handoff
 
+If an agent shell cannot install the client or write to `~/.reah-mcp-go`, run
+the install or login command in your regular terminal on the machine running
+the AI app. That private directory holds coordination files and locks. The
+client uses the OS credential store for tokens and signing keys.
+
 To hand browser steps to the user, append `--no-browser --json` to the login
 command and keep the process running. The user's browser must be able to reach
 the callback on the machine running `reah-mcp`. The user completes sign-in,
