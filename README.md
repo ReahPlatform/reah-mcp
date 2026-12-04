@@ -102,7 +102,7 @@ Ask an agent with terminal access on the machine that will run the MCP client:
    [install it from the public repository](docs/local-client.md#install). Run
    setup on the same machine that will host the stdio MCP process and its OS
    credential store.
-2. Run `status --check --json` for the server and profile below. Reuse an
+2. Run `status --check` for the server and profile below. Reuse an
    existing connection that already has the requested access. To finish Write
    setup, follow `nextAction` if it offers `enroll-key`. For a new
    profile, run `login` as shown. Ask before running `login` to replace an
@@ -117,7 +117,7 @@ Ask an agent with terminal access on the machine that will run the MCP client:
    Report the verified access for each business.
 
 ```sh
-reah-mcp status --check --json --server https://platform.reah.com/mcp --profile reah
+reah-mcp status --check --server https://platform.reah.com/mcp --profile reah
 reah-mcp login --enroll-key --policy-profile financial-operations-v1 --server https://platform.reah.com/mcp --profile reah
 codex mcp add reah-local -- reah-mcp serve --server https://platform.reah.com/mcp --profile reah
 ```
