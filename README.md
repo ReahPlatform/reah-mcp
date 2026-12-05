@@ -1,212 +1,68 @@
 # Reah MCP
 
-Connect AI assistants to Reah with read-only access by default and optional
-locally signed financial operations. Sign in with your Reah account in the
-browser, choose one or more businesses, and authorize the connection. Use the
-[local Go client](#connect-with-the-local-client) with desktop AI apps that
-support command-based MCP. For remote connectors, use the
-[hosted read-only connection](#connect-for-read-access).
+Connect your AI agent to Reah with read access and optional Write access.
 
-**Default environment: production.** All packaged MCP
-configurations use:
+## Connect Reah
 
-```text
-https://platform.reah.com/mcp
-```
+Send your agent this message:
 
-The Gateway runs the MCP service and executes predefined GraphQL reads through
-existing business resolvers. This repository distributes client configurations,
-installation instructions, an optional analysis skill, and an optional
-[local Go client](docs/local-client.md). The hosted connection requires
-no local runtime, Agent credential, or manually configured bearer token. The
-optional local client also supports explicitly authorized transfer and execution
-when the matching server features are enabled; see its signing boundary.
-Financial access is optional, requires explicit browser registration, and never
-expands the authorizing user’s existing permissions.
+> Follow https://github.com/ReahPlatform/reah-mcp and connect to Reah MCP.
 
-The local client is written in Go and distributed as a standalone executable.
-It handles stdio MCP, OAuth, secure credential storage and local signing.
-Build from source or use a published GitHub binary release; no Node.js or npm
-runtime is required. Official binary releases support signed automatic updates
-that activate on the next MCP connection. See [local installation](docs/local-client.md)
-and [release setup](docs/releases.md).
+For the agent handling setup:
 
-## Connect for read access
+1. Identify the AI app and where it runs. Check for an existing Reah
+   connection and reuse it if it meets the user's needs.
+2. For apps that can launch a local MCP command (stdio), use the
+   [local client](#connect-with-the-local-client). It offers **Write** as an
+   optional choice during Reah authorization. For remote-only apps, use the
+   [hosted read-only connection](#connect-for-read-access).
+3. Configure the connection using the app's current MCP settings. Hand off
+   any UI steps you cannot perform, including Reah sign-in and consent.
+   Verify access by listing the authorized businesses.
 
-Use a client with remote Streamable HTTP MCP and OAuth support. Add the MCP URL
-in the client, then complete the Reah browser login and authorization page. The
-client discovers the authorization endpoints and registers itself automatically.
-Do not open the authorization endpoint directly: it requires parameters supplied
-by the client's OAuth flow.
-
-### Codex
-
-Use Codex when you select **ChatGPT** in Reah's app picker.
-
-```sh
-codex mcp add reah --url https://platform.reah.com/mcp
-```
-
-Follow the authorization URL shown by Codex if the browser does not open. To
-start sign-in again for an existing entry:
-
-```sh
-codex mcp login reah
-```
-
-Restart the chat or reload its MCP connection if tools added during the chat do
-not appear yet.
-
-### Claude Code
-
-```sh
-claude mcp add --transport http reah https://platform.reah.com/mcp
-```
-
-Open `/mcp` in Claude Code and authenticate the Reah connection. See the
-[Claude Code MCP documentation](https://code.claude.com/docs/en/mcp).
-
-### Claude custom connector
-
-In Claude's connector settings, add a custom connector with the URL above and
-follow the sign-in flow. If asked for an OAuth registration method, choose
-automatic registration. Availability depends on the client's plan and workspace
-policy. See [Claude's remote connector guide](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp).
-
-### Cursor
-
-Merge the following into your project's `.cursor/mcp.json` or your user-level
-`~/.cursor/mcp.json`, then authenticate the connection in Cursor:
-
-```json
-{
-  "mcpServers": {
-    "reah": {
-      "url": "https://platform.reah.com/mcp"
-    }
-  }
-}
-```
-
-See the [Cursor MCP documentation](https://cursor.com/docs/mcp). The packaged
-configuration is also available in [examples/production.mcp.json](examples/production.mcp.json).
-
-### Gemini CLI
-
-```sh
-gemini mcp add --transport http reah https://platform.reah.com/mcp
-```
-
-Run `/mcp auth reah` in Gemini CLI and complete the browser sign-in.
-See the [Gemini CLI MCP guide](https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md).
-
-### GitHub Copilot
-
-In VS Code, run **MCP: Add Server** from the Command Palette. Choose **HTTP**,
-enter `https://platform.reah.com/mcp`, and name the server `reah`. Start the
-server from **MCP: List Servers** and complete the browser sign-in when prompted.
-See the [VS Code MCP guide](https://code.visualstudio.com/docs/agent-customization/mcp-servers#add-a-server-by-url-or-command).
-
-### Grok Bot
-
-Send this message in a Grok Bot chat:
-
-> Add the Reah MCP server at https://platform.reah.com/mcp and show me the
-> connection card to authorize access.
-
-Choose **Authorize** or **Authenticate** on the card and complete the browser
-sign-in. To add the server manually, open **Connect apps**, choose **Add a
-custom connector**, and enter the MCP URL as a **Remote HTTPS** connector.
-See the [Grok Bot connector guide](https://docs.grok.com/grok-bot/computer-and-apps#connect-an-app).
-
-### Windsurf / Devin Desktop
-
-For Devin Local, run these commands with Devin CLI from the project that will
-use Reah, then complete the browser sign-in:
-
-```sh
-devin mcp add reah https://platform.reah.com/mcp
-devin mcp login reah
-```
-
-Devin Local uses the same MCP configuration as the CLI. See the
-[Devin MCP configuration guide](https://docs.devin.ai/cli/extensibility/mcp/configuration#via-command-line).
-
-On older Windsurf versions with Cascade, choose **Open MCP config file** in
-Cascade's MCP settings and merge this entry into the existing configuration:
-
-```json
-{
-  "mcpServers": {
-    "reah": {
-      "serverUrl": "https://platform.reah.com/mcp"
-    }
-  }
-}
-```
-
-Refresh the MCP servers in Cascade and complete the browser sign-in.
-
-### OpenCode
-
-In OpenCode V2, run these commands from the project that will use Reah:
-
-```sh
-opencode mcp add reah --url https://platform.reah.com/mcp
-opencode mcp auth reah
-```
-
-Complete the browser sign-in. See the [OpenCode MCP guide](https://opencode.ai/docs/mcp-servers/).
-
-### n8n
-
-1. In the workflow editor, attach an **MCP Client Tool** to the **AI Agent**
-   node's **Tools** input.
-2. Set **Server Transport** to **HTTP Streamable** and **Endpoint** to
-   `https://platform.reah.com/mcp`.
-3. Choose **MCP OAuth2** for **Authentication** and create a credential. Keep
-   **Register Client Automatically** enabled. Older n8n versions label this
-   **Use Dynamic Client Registration**.
-4. Connect the credential, then sign in to Reah and authorize your businesses
-   in the browser.
-
-See the [n8n MCP credentials guide](https://docs.n8n.io/integrations/builtin/credentials/mcp#using-oauth2).
+Use `https://platform.reah.com/mcp` by default. If the user supplies another
+Reah endpoint or connection name, use the requested endpoint, name, and
+profile throughout setup. Keep connections and credentials for different
+environments separate.
 
 ## Connect with the local client
 
-Ask an agent with terminal access on the machine that will run the MCP client:
-
-> Follow https://github.com/ReahPlatform/reah-mcp#connect-with-the-local-client.
-> Install the Go client if needed and check my existing connection first. Pause
-> for browser consent so I can choose Write if I need it. Verify the access I
-> chose.
-
-1. Check `reah-mcp --help`. If the client is missing, use Go 1.25 or newer to
-   [install it from the public repository](docs/local-client.md#install). Run
-   setup on the same machine that will host the stdio MCP process and its OS
-   credential store.
-2. Run `status --check` for the server and profile below. Reuse an
-   existing connection that already has the requested access. To finish Write
-   setup, follow `nextAction` if it offers `enroll-key`. For a new
-   profile, run `login` as shown. Ask before running `login` to replace an
-   existing grant. Resolve a failed connectivity check before choosing a login
-   action.
-3. In the browser, select businesses and leave **Write** unchecked for read
-   access. For financial access, select **Write** and confirm registration for
-   eligible businesses. See [agent login handoff](docs/local-client.md#agent-login-handoff)
-   if the agent needs to hand off any commands.
-4. After setup, repeat the live status check and add the local client to the AI app. Use an
-   absolute executable path if the app cannot find `reah-mcp` on its `PATH`.
-   Report the verified access for each business.
+1. Check for `reah-mcp` on the machine and OS account that will run it. If
+   needed, [install the prebuilt binary](docs/local-client.md#install).
+2. Run the live status check below with the intended server and profile.
+   Reuse a working connection. If the user wants Write on an existing
+   connection and `nextAction` offers `enroll-key`, follow its command with
+   the same profile. Resolve connectivity errors before retrying. Ask the
+   user before replacing an existing grant.
+3. For a new connection, run the login command below. Have the user sign in,
+   select their businesses, and choose whether to tick **Write**. If prompted,
+   have them complete signing registration in the browser. See the
+   [agent login handoff](docs/local-client.md#agent-login-handoff) for browser
+   or terminal steps that need the user.
+4. Repeat the live status check. Add `reah-mcp serve` to the app's stdio MCP
+   configuration and reload the connection. Use the executable's absolute
+   path if the app cannot find it on `PATH`. Report the verified access for
+   each business.
 
 ```sh
 reah-mcp status --check --server https://platform.reah.com/mcp --profile reah
 reah-mcp login --enroll-key --policy-profile financial-operations-v1 --server https://platform.reah.com/mcp --profile reah
-codex mcp add reah-local -- reah-mcp serve --server https://platform.reah.com/mcp --profile reah
 ```
 
-Other stdio clients use the same `reah-mcp serve` command and arguments. Available
-actions depend on each business's permissions and the production tool catalog.
+Pass these arguments to the executable in the app's MCP configuration:
+
+```text
+serve --server https://platform.reah.com/mcp --profile reah
+```
+
+## Connect for read access
+
+Add `https://platform.reah.com/mcp` to the app as a remote **Streamable HTTP**
+MCP server with **OAuth**. Use automatic OAuth client registration if the app
+asks. Start authorization from the app and have the user sign in to Reah and
+authorize their businesses in the browser. If the app requires UI setup, use
+its current MCP guide to give the user the steps for adding this connection.
+Verify the connection with `reah_list_entities`.
 
 ## Authorization and business selection
 
