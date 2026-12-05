@@ -33,7 +33,15 @@ automatically resubmitted to refresh metadata.
 
 ## Install
 
-Install from the public repository with Go 1.25 or newer:
+Download the archive and `SHA256SUMS` from the same [GitHub release](https://github.com/ReahPlatform/reah-mcp/releases/latest).
+Choose the archive for the OS and architecture of the machine that will run
+the MCP process. `darwin` means macOS, `amd64` means x86-64, and `arm64` means
+AArch64, including Apple Silicon. Verify the archive's SHA-256 hash against
+its entry in `SHA256SUMS` before extracting it. Install the executable in a
+stable user-owned location and check `reah-mcp --version`. The release
+binary runs without Go and supports signed automatic updates.
+
+To build from source, use Go 1.25 or newer:
 
 ```sh
 go install github.com/ReahPlatform/reah-mcp/cmd/reah-mcp@main
@@ -51,8 +59,6 @@ go build -trimpath -o bin/reah-mcp ./cmd/reah-mcp
 ./bin/reah-mcp --help
 ```
 
-When official binaries are published, the matching archive and `SHA256SUMS`
-will be available on [GitHub Releases](https://github.com/ReahPlatform/reah-mcp/releases).
 See [release setup](releases.md) for how those binaries are built and signed.
 
 ## Automatic updates
