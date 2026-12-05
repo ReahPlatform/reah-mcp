@@ -12,10 +12,11 @@ For the agent handling setup:
 
 1. Identify the AI app and where it runs. Check for an existing Reah
    connection and reuse it if it meets the user's needs.
-2. For apps that can launch a local MCP command (stdio), use the
-   [local client](#connect-with-the-local-client). It offers **Write** as an
-   optional choice during Reah authorization. For remote-only apps, use the
-   [hosted read-only connection](#connect-for-read-access).
+2. Use the [local client](#connect-with-the-local-client) when the app supports
+   stdio and the MCP host has a working OS credential store. It offers
+   optional **Write** during Reah authorization. Use the
+   [hosted read-only connection](#connect-for-read-access) when local setup
+   is unavailable and the app supports remote MCP with OAuth.
 3. Configure the connection using the app's current MCP settings. Hand off
    any UI steps you cannot perform, including Reah sign-in and consent.
    Verify access by listing the authorized businesses.
@@ -30,10 +31,13 @@ environments separate.
 1. Check for `reah-mcp` on the machine and OS account that will run it. If
    needed, [install the prebuilt binary](docs/local-client.md#install).
 2. Run the live status check below with the intended server and profile.
-   Reuse a working connection. If the user wants Write on an existing
-   connection and `nextAction` offers `enroll-key`, follow its command with
-   the same profile. Resolve connectivity errors before retrying. Ask the
-   user before replacing an existing grant.
+   Reuse a connection with the requested access for the intended businesses.
+   If `nextAction` offers `enroll-key` and the user wants Write, resume
+   registration with the same profile. If the user left **Write** unchecked
+   and now wants it, start fresh consent using a separate profile and MCP
+   entry to preserve their current access. Get the user's agreement before
+   running login on an existing profile, which revokes its previous grant.
+   Resolve connectivity errors before retrying.
 3. For a new connection, run the login command below. Have the user sign in,
    select their businesses, and choose whether to tick **Write**. If prompted,
    have them complete signing registration in the browser. See the
