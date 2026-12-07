@@ -91,13 +91,16 @@ func TestResumeRegistrationPreservesGrantAndKey(t *testing.T) {
 
 func TestOAuthStagesDistinguishConsentAndFinancialRegistration(t *testing.T) {
 	for _, scenario := range []struct {
-		name, profile, failPath string
-		enroll, browserAPI      bool
+		name, profile, failPath       string
+		enroll, browserAPI            bool
+		proofDelay, completionTimeout time.Duration
 	}{
 		{name: "read_only", profile: "wallet-transfer-v1"},
 		{name: "wallet_registration", profile: "wallet-transfer-v1", enroll: true},
 		{name: "wallet_single_browser", profile: "wallet-transfer-v1", enroll: true, browserAPI: true},
 		{name: "financial_registration", profile: "financial-operations-v1", enroll: true},
+		{name: "proof_after_consent_deadline", profile: "wallet-transfer-v1", enroll: true, proofDelay: 350 * time.Millisecond},
+		{name: "proof_after_completion_deadline", profile: "wallet-transfer-v1", enroll: true, proofDelay: time.Second, completionTimeout: 500 * time.Millisecond},
 		{name: "prepare_failure", profile: "wallet-transfer-v1", enroll: true, failPath: "/mcp/credentials/prepare"},
 		{name: "proof_failure", profile: "wallet-transfer-v1", enroll: true, failPath: "/mcp/credentials/prove"},
 		{name: "token_failure", profile: "wallet-transfer-v1", enroll: true, failPath: "/mcp/oauth/token"},
@@ -130,6 +133,14 @@ func TestOAuthStagesDistinguishConsentAndFinancialRegistration(t *testing.T) {
 					proof = financialEnrollmentFixture(t, o.Config, s, profile)
 					d = proof
 				case "/mcp/credentials/prove":
+					if scenario.proofDelay > 0 {
+						_, _ = io.Copy(io.Discard, r.Body)
+						select {
+						case <-r.Context().Done():
+							return
+						case <-time.After(scenario.proofDelay):
+						}
+					}
 					proof["state"] = "awaiting_provider"
 					d = proof
 				default:
@@ -145,7 +156,8 @@ func TestOAuthStagesDistinguishConsentAndFinancialRegistration(t *testing.T) {
 			o = &OAuth{c, &memoryStore{}, server.Client()}
 			var stages []string
 			callbackDone := make(chan error, 1)
-			continuing := scenario.enroll && scenario.failPath == ""
+			wantFailure := scenario.failPath != "" || scenario.completionTimeout > 0
+			continuing := scenario.enroll && !wantFailure
 			progress := func(step LoginStep) error {
 				stages = append(stages, step.Stage)
 				if step.Stage == "oauth_consent_required" {
@@ -190,10 +202,16 @@ func TestOAuthStagesDistinguishConsentAndFinancialRegistration(t *testing.T) {
 					}
 					return progress(LoginStep{Stage: "oauth_consent_required", URL: address})
 				})
+			} else if scenario.proofDelay > 0 {
+				completionTimeout := scenario.completionTimeout
+				if completionTimeout == 0 {
+					completionTimeout = 2 * time.Second
+				}
+				err = o.loginWithProgress(context.Background(), scenario.enroll, scenario.profile, progress, 250*time.Millisecond, completionTimeout)
 			} else {
 				err = o.LoginWithProgress(context.Background(), scenario.enroll, scenario.profile, progress)
 			}
-			if (err != nil) != (scenario.failPath != "") {
+			if (err != nil) != wantFailure {
 				t.Fatalf("unexpected login outcome: %v", err)
 			}
 			if err := <-callbackDone; err != nil {

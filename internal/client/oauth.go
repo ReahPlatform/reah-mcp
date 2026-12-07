@@ -215,6 +215,10 @@ type LoginStep struct {
 }
 
 func (o *OAuth) LoginWithProgress(ctx context.Context, enroll bool, profile string, progress func(LoginStep) error) error {
+	return o.loginWithProgress(ctx, enroll, profile, progress, 5*time.Minute, time.Minute)
+}
+
+func (o *OAuth) loginWithProgress(ctx context.Context, enroll bool, profile string, progress func(LoginStep) error, consentTimeout, completionTimeout time.Duration) error {
 	if profile != "wallet-transfer-v1" && profile != "financial-operations-v1" || !enroll && profile != "wallet-transfer-v1" {
 		return errors.New("use a supported policy profile with --enroll-key for financial signing")
 	}
@@ -266,9 +270,9 @@ func (o *OAuth) LoginWithProgress(ctx context.Context, enroll bool, profile stri
 		}
 		verifier, state := randomText(), randomText()
 		hash := sha256.Sum256([]byte(verifier))
-		ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
-		defer cancel()
-		listener, e := newCallback(ctx, path, state, o.Config.Origin)
+		consentCtx, cancelConsent := context.WithTimeout(ctx, consentTimeout)
+		defer cancelConsent()
+		listener, e := newCallback(consentCtx, path, state, o.Config.Origin)
 		if e != nil {
 			return e
 		}
@@ -285,14 +289,17 @@ func (o *OAuth) LoginWithProgress(ctx context.Context, enroll bool, profile stri
 		var callback callbackResult
 		select {
 		case callback = <-listener.result:
-		case <-ctx.Done():
+		case <-consentCtx.Done():
 			return errors.New("authorization timed out or was cancelled; start a new login")
 		}
+		// An accepted callback gets a separate budget for the token exchange and proof.
+		completionCtx, cancelCompletion := context.WithTimeout(ctx, completionTimeout)
+		defer cancelCompletion()
 		if callback.code == "" {
 			callback.finish(false, "")
 			return errors.New("Reah authorization was declined")
 		}
-		d, e := o.request(ctx, "/mcp/oauth/token", url.Values{"grant_type": {"authorization_code"}, "client_id": {s.ClientID}, "resource": {o.Config.Server}, "code": {callback.code}, "code_verifier": {verifier}, "redirect_uri": {listener.redirect}}, "")
+		d, e := o.request(completionCtx, "/mcp/oauth/token", url.Values{"grant_type": {"authorization_code"}, "client_id": {s.ClientID}, "resource": {o.Config.Server}, "code": {callback.code}, "code_verifier": {verifier}, "redirect_uri": {listener.redirect}}, "")
 		if e != nil {
 			callback.finish(false, "")
 			return e
@@ -314,7 +321,7 @@ func (o *OAuth) LoginWithProgress(ctx context.Context, enroll bool, profile stri
 			callback.finish(true, "")
 			return nil
 		}
-		if e = o.prepareKey(ctx, s); e != nil {
+		if e = o.prepareKey(completionCtx, s); e != nil {
 			// Read access is already saved. Do not invite a replacement login.
 			callback.finish(true, "")
 			return e
@@ -415,7 +422,7 @@ type callback struct {
 	close    func()
 }
 
-func newCallback(ctx context.Context, path, state, issuer string) (*callback, error) {
+func newCallback(consentCtx context.Context, path, state, issuer string) (*callback, error) {
 	l, e := net.Listen("tcp4", "127.0.0.1:0")
 	if e != nil {
 		return nil, errors.New("cannot open local authorization callback")
@@ -446,6 +453,11 @@ func newCallback(ctx context.Context, path, state, issuer string) (*callback, er
 			http.Error(w, "Authorization callback already received", 409)
 			return
 		}
+		if consentCtx.Err() != nil {
+			mu.Unlock()
+			http.Error(w, "Authorization expired", http.StatusBadRequest)
+			return
+		}
 		used = true
 		mu.Unlock()
 		type completion struct {
@@ -468,8 +480,7 @@ func newCallback(ctx context.Context, path, state, issuer string) (*callback, er
 			} else {
 				http.Error(w, "Authorization could not be completed. Start a new login.", 400)
 			}
-		case <-ctx.Done():
-			http.Error(w, "Authorization expired", 400)
+		case <-r.Context().Done():
 		}
 	})
 	go func() { _ = s.Serve(l) }()
