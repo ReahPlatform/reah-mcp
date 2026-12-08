@@ -143,13 +143,18 @@ the callback on the machine running `reah-mcp`. The user completes sign-in,
 consent and credential registration. Output is
 newline-delimited JSON with named stages: `oauth_consent_required` contains the
 OAuth URL; `oauth_connected` confirms token storage. If `--enroll-key` was
-requested and any selected businesses support signing, a **second**
-`credential_registration_required` stage contains the credential registration URL.
-If none support signing, `read_only_connected` confirms successful read access
-without a possession signature or provider registration page. Open each URL for the user at its corresponding
-stage. Keep the login command running until the OAuth callback completes.
-Continuation URLs are private; do not post them in issues, shared transcripts or
-logs. `--no-browser` suppresses automatic browser launching, not the second step.
+requested and the connection includes Write, the original browser tab continues
+to Write setup after local key possession proof. The
+`credential_registration_required` event includes `browserContinuation: true`
+and a private URL to use if that tab closes or navigation fails. Run `enroll-key`
+to resume an incomplete setup on the same connection. Open the URL from that
+command for the user when automatic launching is disabled.
+
+For a Read-only result, `read_only_connected` confirms saved access without
+opening the registration page. Keep the login command running until the OAuth
+callback completes, and keep continuation URLs out of shared transcripts and logs.
+Read access remains usable if Write setup is interrupted.
+
 The final `local_status` event is saved progress, not proof of financial readiness.
 If automatic browser launching fails, the printed URL remains usable while the
 command waits; starting another login is unnecessary.

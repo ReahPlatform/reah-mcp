@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -15,7 +14,7 @@ import (
 
 const readOnlySigningMessage = "Read access is connected. Financial signing is unavailable for the selected businesses. Ask a business Owner to enable signing access or check your permissions before attempting financial actions; repeating enrollment does not grant access."
 
-const registrationInstructions = "OAuth is connected; financial signing is not yet verified. An authorized Owner, Admin or Operator (Member) must finish credential registration for the selected businesses on this second page. If Reah reports expired browser signing access or REAUTH_REQUIRED, sign in to the Reah website again with email verification or Passkey, then reopen this registration page. Do not replace the MCP connection to fix a browser session."
+const registrationInstructions = "OAuth is connected; financial signing is not yet verified. An authorized Owner, Admin or Operator (Member) must finish credential registration for the selected businesses on the Reah registration page. If Reah reports expired browser signing access or REAUTH_REQUIRED, sign in to the Reah website again with email verification or Passkey, then reopen this registration page. Do not replace the MCP connection to fix a browser session."
 
 type connectionError struct {
 	Code, Message string
@@ -133,13 +132,9 @@ func (o *OAuth) ResumeRegistration(ctx context.Context, progress func(LoginStep)
 		return err
 	}
 	if readOnly {
-		return progress(LoginStep{"read_only_connected", readOnlySigningMessage, ""})
+		return progress(LoginStep{Stage: "read_only_connected", Message: readOnlySigningMessage})
 	}
-	u, _ := url.Parse(page)
-	q := u.Query()
-	q.Set("connectionId", connectionID)
-	u.RawQuery = q.Encode()
-	return progress(LoginStep{"credential_registration_required", registrationInstructions, u.String()})
+	return progress(LoginStep{Stage: "credential_registration_required", Message: registrationInstructions, URL: registrationURL(page, connectionID)})
 }
 
 // CheckStatus performs only authenticated reads, plus automatic OAuth refresh.

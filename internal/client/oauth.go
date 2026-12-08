@@ -31,6 +31,8 @@ func NewOAuth(c Config) *OAuth {
 
 type document = map[string]any
 
+const registrationPath = "/mcp/credentials"
+
 func stringAt(d document, k string) string { s, _ := d[k].(string); return s }
 func randomText() string {
 	b := make([]byte, 32)
@@ -124,11 +126,15 @@ func (o *OAuth) discover(ctx context.Context, enroll bool) (string, error) {
 		return "", errors.New("this server does not support credential registration; use ordinary login for read-only access")
 	}
 	page := stringAt(m, "reah_credential_registration_uri")
-	u, e := url.Parse(page)
-	if e != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Path != "/mcp/credentials" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
+	if page != o.Config.Origin+registrationPath {
 		return "", errors.New("invalid Reah credential registration page")
 	}
 	return page, nil
+}
+
+func registrationURL(page, connectionID string) string {
+	query := url.Values{"connectionId": {connectionID}}
+	return page + "?" + query.Encode()
 }
 func parseTokens(d document) (*Tokens, error) {
 	a, r := stringAt(d, "access_token"), stringAt(d, "refresh_token")
@@ -192,7 +198,7 @@ func (o *OAuth) Login(ctx context.Context, enroll bool, open func(string) error)
 // LoginWithPolicyProfile always creates new consent; it never upgrades a grant.
 func (o *OAuth) LoginWithPolicyProfile(ctx context.Context, enroll bool, profile string, open func(string) error) error {
 	return o.LoginWithProgress(ctx, enroll, profile, func(step LoginStep) error {
-		if step.URL != "" {
+		if step.URL != "" && !step.BrowserContinuation {
 			return open(step.URL)
 		}
 		return nil
@@ -202,12 +208,17 @@ func (o *OAuth) LoginWithPolicyProfile(ctx context.Context, enroll bool, profile
 // LoginStep distinguishes browser consent from provider credential registration.
 // URLs are private continuation links; do not include them in shared logs.
 type LoginStep struct {
-	Stage   string `json:"stage"`
-	Message string `json:"message"`
-	URL     string `json:"url,omitempty"`
+	Stage               string `json:"stage"`
+	Message             string `json:"message"`
+	URL                 string `json:"url,omitempty"`
+	BrowserContinuation bool   `json:"browserContinuation,omitempty"`
 }
 
 func (o *OAuth) LoginWithProgress(ctx context.Context, enroll bool, profile string, progress func(LoginStep) error) error {
+	return o.loginWithProgress(ctx, enroll, profile, progress, 5*time.Minute, time.Minute)
+}
+
+func (o *OAuth) loginWithProgress(ctx context.Context, enroll bool, profile string, progress func(LoginStep) error, consentTimeout, completionTimeout time.Duration) error {
 	if profile != "wallet-transfer-v1" && profile != "financial-operations-v1" || !enroll && profile != "wallet-transfer-v1" {
 		return errors.New("use a supported policy profile with --enroll-key for financial signing")
 	}
@@ -259,9 +270,9 @@ func (o *OAuth) LoginWithProgress(ctx context.Context, enroll bool, profile stri
 		}
 		verifier, state := randomText(), randomText()
 		hash := sha256.Sum256([]byte(verifier))
-		ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
-		defer cancel()
-		listener, e := newCallback(ctx, path, state, o.Config.Origin)
+		consentCtx, cancelConsent := context.WithTimeout(ctx, consentTimeout)
+		defer cancelConsent()
+		listener, e := newCallback(consentCtx, path, state, o.Config.Origin)
 		if e != nil {
 			return e
 		}
@@ -272,51 +283,63 @@ func (o *OAuth) LoginWithProgress(ctx context.Context, enroll bool, profile stri
 			q.Set("credential_public_key", s.DeviceKey.PublicKey)
 		}
 		u.RawQuery = q.Encode()
-		if e = progress(LoginStep{"oauth_consent_required", "Sign in to Reah, select businesses and duration, and authorize. Keep this command running for the callback. A new login replaces this profile's previous connection.", u.String()}); e != nil {
+		if e = progress(LoginStep{Stage: "oauth_consent_required", Message: "Sign in to Reah, select businesses and duration, and authorize. Keep this command running for the callback. A new login replaces this profile's previous connection.", URL: u.String()}); e != nil {
 			return e
 		}
 		var callback callbackResult
 		select {
 		case callback = <-listener.result:
-		case <-ctx.Done():
+		case <-consentCtx.Done():
 			return errors.New("authorization timed out or was cancelled; start a new login")
 		}
+		// An accepted callback gets a separate budget for the token exchange and proof.
+		completionCtx, cancelCompletion := context.WithTimeout(ctx, completionTimeout)
+		defer cancelCompletion()
 		if callback.code == "" {
-			callback.finish(false)
+			callback.finish(false, "")
 			return errors.New("Reah authorization was declined")
 		}
-		d, e := o.request(ctx, "/mcp/oauth/token", url.Values{"grant_type": {"authorization_code"}, "client_id": {s.ClientID}, "resource": {o.Config.Server}, "code": {callback.code}, "code_verifier": {verifier}, "redirect_uri": {listener.redirect}}, "")
+		d, e := o.request(completionCtx, "/mcp/oauth/token", url.Values{"grant_type": {"authorization_code"}, "client_id": {s.ClientID}, "resource": {o.Config.Server}, "code": {callback.code}, "code_verifier": {verifier}, "redirect_uri": {listener.redirect}}, "")
 		if e != nil {
-			callback.finish(false)
+			callback.finish(false, "")
 			return e
 		}
 		s.Tokens, e = parseTokens(d)
 		if e != nil {
-			callback.finish(false)
+			callback.finish(false, "")
 			return e
 		}
 		if e = o.Store.Write(s); e != nil {
-			callback.finish(false)
+			callback.finish(false, "")
 			return e
 		}
-		callback.finish(true)
-		if e = progress(LoginStep{"oauth_connected", "OAuth credentials are saved. This alone does not enable financial signing.", ""}); e != nil {
+		if e = progress(LoginStep{Stage: "oauth_connected", Message: "OAuth credentials are saved. Reah confirms Write access after registration."}); e != nil {
+			callback.finish(true, "")
 			return e
 		}
 		if !enroll {
+			callback.finish(true, "")
 			return nil
 		}
-		if e = o.prepareKey(ctx, s); e != nil {
+		if e = o.prepareKey(completionCtx, s); e != nil {
+			// Read access is already saved. Do not invite a replacement login.
+			callback.finish(true, "")
 			return e
 		}
 		if s.Enrollment.State == "read_only" {
-			return progress(LoginStep{"read_only_connected", readOnlySigningMessage, ""})
+			callback.finish(true, "")
+			return progress(LoginStep{Stage: "read_only_connected", Message: readOnlySigningMessage})
 		}
-		u, _ = url.Parse(page)
-		q = u.Query()
-		q.Set("connectionId", s.Enrollment.ConnectionID)
-		u.RawQuery = q.Encode()
-		return progress(LoginStep{"credential_registration_required", registrationInstructions, u.String()})
+		// Continue in the original browser tab only after token storage and key
+		// proof succeed. The destination comes from discovery and the saved receipt.
+		continuation := registrationURL(page, s.Enrollment.ConnectionID)
+		callback.finish(true, continuation)
+		return progress(LoginStep{
+			Stage:               "credential_registration_required",
+			Message:             "Read access is connected. Continue Write setup in the same browser tab. If the tab closes, use the private recovery URL.",
+			URL:                 continuation,
+			BrowserContinuation: true,
+		})
 	})
 }
 func (o *OAuth) Logout(ctx context.Context) error {
@@ -391,7 +414,7 @@ func (o *OAuth) Status(ctx context.Context) (document, error) {
 
 type callbackResult struct {
 	code   string
-	finish func(bool)
+	finish func(bool, string)
 }
 type callback struct {
 	redirect string
@@ -399,7 +422,7 @@ type callback struct {
 	close    func()
 }
 
-func newCallback(ctx context.Context, path, state, issuer string) (*callback, error) {
+func newCallback(consentCtx context.Context, path, state, issuer string) (*callback, error) {
 	l, e := net.Listen("tcp4", "127.0.0.1:0")
 	if e != nil {
 		return nil, errors.New("cannot open local authorization callback")
@@ -430,19 +453,34 @@ func newCallback(ctx context.Context, path, state, issuer string) (*callback, er
 			http.Error(w, "Authorization callback already received", 409)
 			return
 		}
+		if consentCtx.Err() != nil {
+			mu.Unlock()
+			http.Error(w, "Authorization expired", http.StatusBadRequest)
+			return
+		}
 		used = true
 		mu.Unlock()
-		finished := make(chan bool, 1)
-		result <- callbackResult{q.Get("code"), func(ok bool) { finished <- ok }}
+		type completion struct {
+			ok           bool
+			continuation string
+		}
+		finished := make(chan completion, 1)
+		result <- callbackResult{q.Get("code"), func(ok bool, continuation string) { finished <- completion{ok, continuation} }}
 		select {
-		case ok := <-finished:
-			if ok {
+		case outcome := <-finished:
+			if outcome.ok && outcome.continuation != "" {
+				u, err := url.Parse(outcome.continuation)
+				if err != nil || !validRegistrationRedirect(issuer, u) {
+					http.Error(w, "Registration continuation unavailable. Inspect client status.", 400)
+					return
+				}
+				http.Redirect(w, r, u.String(), http.StatusSeeOther)
+			} else if outcome.ok {
 				_, _ = io.WriteString(w, "Authentication complete. You may close this window.")
 			} else {
 				http.Error(w, "Authorization could not be completed. Start a new login.", 400)
 			}
-		case <-ctx.Done():
-			http.Error(w, "Authorization expired", 400)
+		case <-r.Context().Done():
 		}
 	})
 	go func() { _ = s.Serve(l) }()
@@ -453,4 +491,9 @@ func newCallback(ctx context.Context, path, state, issuer string) (*callback, er
 			_ = s.Close()
 		}
 	}}, nil
+}
+
+func validRegistrationRedirect(issuer string, u *url.URL) bool {
+	connectionID := u.Query().Get("connectionId")
+	return validUUID(connectionID) && u.String() == registrationURL(issuer+registrationPath, connectionID)
 }
